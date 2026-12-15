@@ -31,7 +31,7 @@ h1{font-family:'Public Sans',sans-serif;font-style:italic;font-weight:900;text-t
 .meta{color:var(--mute);margin-top:8px;font-size:15px}
 ul{list-style:none;padding:0;margin-top:18px;border-top:1px solid #e4e4e4}
 li{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #e4e4e4;font-size:15px}
-li b{font-weight:600;color:var(--blue);white-space:nowrap}
+li a{color:inherit;text-decoration:none;flex:1}li:has(a){cursor:pointer}li b{font-weight:600;color:var(--blue);white-space:nowrap}
 .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
 .cta a{flex:1;min-width:150px;text-align:center;text-decoration:none;font-weight:600;padding:14px 16px;border-radius:999px;border:2px solid #000;color:#000}
 .cta a.p{background:#000;color:#fff}
@@ -92,8 +92,13 @@ async function build(P){const root=new THREE.Group();
   o.position.set(it[1],0,it[2]);o.rotation.y=-it[3]*Math.PI/180;root.add(o)}
  return root}
 
+const CAT=[["BA01", "Advanced Maquina Dual Curl de Piernas y Extensión Femoral Selectorizada BA01"], ["BA70", "Advanced Cinta de Correr Profesional BA70"], ["BA02", "Advanced Selectorizada Dual Abductor / Adductor BA02"], ["BA03", "Advanced Máquina de Doble Polea Alta y Remo Selectorizada BA03"], ["BA04", "Advanced Dual Pec Fly y Deltoides Selectorizada BA04"], ["BA05", "Advanced Multiprensa Dual Pecho y Hombro Selectorizada BA05"], ["BA06", "Advanced BA06-V2 Selectorizada de Fondos y Dominadas Asistidas con 122.5KG"], ["BA07", "Advanced Press de Pecho Selectorizada BA07"], ["BA08", "Advanced Prensa Selectorizada de Hombros BA08"], ["BA09", "Advanced BA09 Selectorizada Curl de Bíceps"], ["BA12", "Advanced Maquina Doble Prensa de Piernas / Sentadilla Selectorizada BA12"], ["BA44", "Advanced Functional Trainer con Jalón dorsal y Remo sentado BA44"], ["BS92", "Strength Multiestación 4 Estaciones 1 Torre BS92"], ["BS94", "Strength Multiestación 10 Estaciones 2 Torres BS94 V2"], ["D2210", "Set de Mancuernas Hexagonales + Rack (2kg - 20kg)"], ["SOP036", "Set de Mancuernas Hexagonales + Rack (2kg - 30kg)"], ["BS101", "Strength Banco Ajustable Multifunción BS101"], ["BA41", "Advanced Doble Polea + Accesorios BA41"], ["BA73", "Advanced Bicicleta Vertical Profesional BA73"], ["BA30", "Advanced Carga de Disco Prensa de Piernas BA30"]];
+function showCatalog(){document.title='Máquinas Binom en 3D · Binom Fitness';$('#stage').remove();const i=$('#info');i.hidden=false;
+ $('#ttl').textContent='Máquinas Binom en 3D';$('#meta').textContent='Elige una máquina para verla en 3D y colocarla en tu espacio a tamaño real. Para ver tu sala completa, escanea el QR del planificador.';
+ $('#list').innerHTML=CAT.map(([k,n])=>`<li><a href="#m=${encodeURIComponent(k)}&n=${encodeURIComponent(n)}">${n}</a><b>Ver en 3D</b></li>`).join('')}
+addEventListener('hashchange',()=>location.reload());
 async function main(){let P;try{P=readPlan()}catch(e){console.error(e)}
- if(!P){$('#stage').innerHTML='<p class="empty">Este enlace no trae ningún plano. Abre el QR que genera el planificador de Binom Fitness.</p>';return}
+ if(!P){showCatalog();return}
  stb.style.width='10%';
  const root=await build(P);stt.textContent='Preparando la realidad aumentada…';stb.style.width='96%';
  const glb=await new GLTFExporter().parseAsync(root,{binary:true});
@@ -115,7 +120,7 @@ async function main(){let P;try{P=readPlan()}catch(e){console.error(e)}
  $('#stage').appendChild(mv);
  // ficha
  $('#info').hidden=false;
- if(P.m){$('#ttl').textContent=P.n||P.m;$('#meta').textContent='Modelo 3D a tamaño real.';$('#list').remove();return}
+ if(P.m){$('#ttl').textContent=P.n||P.m;$('#meta').innerHTML='Modelo 3D a tamaño real. <a href="#" style="color:var(--blue)">Ver todas las máquinas</a>';$('#list').remove();return}
  if(P.t)$('#ttl').textContent=P.t;
  const cnt=(P.n||[]).reduce((a,[,c])=>a+c,0);
  $('#meta').textContent=`${nf(P.a||0,1)} m² · ${cnt} ${cnt===1?'máquina':'máquinas'}. Las paredes salen bajas para que se vea la distribución.`;
