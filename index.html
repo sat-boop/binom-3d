@@ -66,7 +66,7 @@ const nf=(n,d=0)=>n.toLocaleString('es-ES',{maximumFractionDigits:d,minimumFract
 
 function readPlan(){const h=location.hash.slice(1),q=new URLSearchParams(h);const p=q.get('p');
  if(p){const b=atob(p.replace(/-/g,'+').replace(/_/g,'/'));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return JSON.parse(strFromU8(inflateSync(u)))}
- const m=q.get('m');if(m)return{m};return null}
+ const m=q.get('m');if(m)return{m,n:q.get('n')};return null}
 
 const loader=new GLTFLoader(),cache={};
 const model=k=>cache[k]=cache[k]||new Promise((ok,ko)=>loader.load('models/'+k+'.glb',g=>ok(g.scene),undefined,ko));
