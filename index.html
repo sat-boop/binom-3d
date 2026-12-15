@@ -10,47 +10,65 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
 <style>
-:root{--blue:#1027d1;--ink:#000;--paper:#fff;--grey:#f2f2f2;--mute:#5d6066}
+:root{--blue:#1027d1;--ink:#000;--paper:#fff;--mute:#5d6066;--hd:52px}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
-body{font-family:Poppins,system-ui,sans-serif;color:var(--ink);background:var(--paper);display:flex;flex-direction:column;min-height:100dvh}
-header{background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top))}
+body{font-family:Poppins,system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+header{position:relative;z-index:3;height:var(--hd);background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
 .logo{font-family:'Public Sans',sans-serif;font-style:italic;font-weight:900;font-size:24px;letter-spacing:.02em;text-transform:uppercase;color:#fff;text-decoration:none}
 header a.tel{color:#fff;font-size:14px;text-decoration:none;font-weight:500}
-main{flex:1;display:flex;flex-direction:column}
-.stage{position:relative;flex:1;min-height:58dvh;background:linear-gradient(#eef0f6,#fff)}
-model-viewer{width:100%;height:100%;position:absolute;inset:0;--poster-color:transparent}
-#st{position:absolute;left:0;right:0;top:45%;text-align:center;padding:0 24px;color:var(--mute);font-size:15px}
+.stage{position:relative;height:calc(100dvh - var(--hd));background:linear-gradient(#eef0f6,#fff);overflow:hidden}
+model-viewer{width:100%;height:100%;--poster-color:transparent}
+#st{position:absolute;left:0;right:0;top:42%;text-align:center;padding:0 24px;color:var(--mute);font-size:15px}
 #st .bar{width:180px;height:4px;background:#dfe2ea;border-radius:2px;margin:14px auto 0;overflow:hidden}
 #st .bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .3s}
-.ar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);border:0;background:var(--blue);color:#fff;font:600 17px Poppins,sans-serif;padding:16px 28px;border-radius:999px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(16,39,209,.35);white-space:nowrap;cursor:pointer}
+.chip{position:absolute;top:14px;left:14px;z-index:2;border:0;background:#fff;color:#000;font:600 14px Poppins,sans-serif;padding:10px 16px;border-radius:999px;box-shadow:0 2px 12px rgba(0,0,0,.12);display:flex;gap:8px;align-items:center;cursor:pointer}
+.chip svg{width:14px;height:14px;transition:transform .2s}
+.chip[aria-expanded=true] svg{transform:rotate(180deg)}
+.dock{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 16px max(18px,env(safe-area-inset-bottom));pointer-events:none}
+.dock>*{pointer-events:auto}
+.seg{display:flex;background:#fff;border-radius:999px;padding:4px;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+.seg button{border:0;background:none;font:500 14px Poppins,sans-serif;padding:8px 16px;border-radius:999px;color:#000;cursor:pointer}
+.seg button[aria-pressed=true]{background:#000;color:#fff}
+.ar{border:0;background:var(--blue);color:#fff;font:600 17px Poppins,sans-serif;padding:15px 28px;border-radius:999px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(16,39,209,.35);white-space:nowrap;cursor:pointer}
 .ar svg{width:22px;height:22px}
-.hint{position:absolute;left:0;right:0;bottom:84px;text-align:center;font-size:13px;color:var(--mute);padding:0 20px}
-section.info{padding:22px 18px 28px;max-width:720px;width:100%;margin:0 auto}
-h1{font-family:'Public Sans',sans-serif;font-style:italic;font-weight:900;text-transform:uppercase;font-size:30px;line-height:1;letter-spacing:-.01em}
+.ar:disabled{opacity:.5}
+.hint{font-size:12.5px;color:var(--mute);text-align:center;max-width:420px;background:rgba(255,255,255,.85);padding:4px 10px;border-radius:8px}
+.sheet{position:absolute;left:0;right:0;top:0;bottom:0;z-index:4;background:rgba(0,0,0,.25);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet .in{background:#fff;width:100%;max-width:720px;max-height:78%;overflow:auto;border-radius:18px 18px 0 0;padding:20px 18px max(24px,env(safe-area-inset-bottom))}
+.sheet .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.x{border:0;background:#f0f0f0;width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer;flex:none}
+section.page{padding:26px 18px 32px;max-width:720px;margin:0 auto}
+h1{font-family:'Public Sans',sans-serif;font-style:italic;font-weight:900;text-transform:uppercase;font-size:28px;line-height:1;letter-spacing:-.01em}
 .meta{color:var(--mute);margin-top:8px;font-size:15px}
-ul{list-style:none;padding:0;margin-top:18px;border-top:1px solid #e4e4e4}
+ul{list-style:none;padding:0;margin-top:16px;border-top:1px solid #e4e4e4}
 li{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #e4e4e4;font-size:15px}
-li a{color:inherit;text-decoration:none;flex:1}li:has(a){cursor:pointer}li b{font-weight:600;color:var(--blue);white-space:nowrap}
-.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
-.cta a{flex:1;min-width:150px;text-align:center;text-decoration:none;font-weight:600;padding:14px 16px;border-radius:999px;border:2px solid #000;color:#000}
+li a{color:inherit;text-decoration:none;flex:1}
+li b{font-weight:600;color:var(--blue);white-space:nowrap}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.cta a{flex:1;min-width:140px;text-align:center;text-decoration:none;font-weight:600;padding:13px 16px;border-radius:999px;border:2px solid #000;color:#000}
 .cta a.p{background:#000;color:#fff}
-.empty{padding:60px 24px;text-align:center;color:var(--mute)}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 </style>
 </head>
 <body>
 <header><a class="logo" href="https://www.binomfitness.es/">Binom</a><a class="tel" href="tel:+34930186466">+34 930 18 64 66</a></header>
-<main>
+<main id="main">
  <div class="stage" id="stage">
   <div id="st"><span id="stt">Montando tu sala en 3D…</span><div class="bar"><i id="stb"></i></div></div>
+  <button class="chip" id="chip" aria-expanded="false" aria-controls="sheet" hidden><span id="chipt">Tu sala</span><svg viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  <div class="dock" id="dock" hidden>
+   <div class="seg" id="seg" role="group" aria-label="Tamaño en realidad aumentada"><button data-k="mini" aria-pressed="true">Maqueta</button><button data-k="real" aria-pressed="false">Tamaño real</button></div>
+   <button class="ar" id="arb" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>Ver en tu espacio</button>
+   <p class="hint" id="hint">Arrastra para girar · pellizca para acercar</p>
+  </div>
+  <div class="sheet" id="sheet" hidden><div class="in" role="dialog" aria-labelledby="ttl">
+   <div class="top"><div><h1 id="ttl">Tu sala Binom</h1><p class="meta" id="meta"></p></div><button class="x" id="sx" aria-label="Cerrar">×</button></div>
+   <ul id="list"></ul>
+   <div class="cta"><a class="p" href="tel:+34930186466">Llamar</a><a href="https://www.binomfitness.es/">binomfitness.es</a></div>
+  </div></div>
  </div>
- <section class="info" id="info" hidden>
-  <h1 id="ttl">Tu sala Binom</h1>
-  <p class="meta" id="meta"></p>
-  <ul id="list"></ul>
-  <div class="cta"><a class="p" href="tel:+34930186466">Llamar</a><a href="https://www.binomfitness.es/">binomfitness.es</a></div>
- </section>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -93,38 +111,59 @@ async function build(P){const root=new THREE.Group();
  return root}
 
 const CAT=[["BA01", "Advanced Maquina Dual Curl de Piernas y Extensión Femoral Selectorizada BA01"], ["BA70", "Advanced Cinta de Correr Profesional BA70"], ["BA02", "Advanced Selectorizada Dual Abductor / Adductor BA02"], ["BA03", "Advanced Máquina de Doble Polea Alta y Remo Selectorizada BA03"], ["BA04", "Advanced Dual Pec Fly y Deltoides Selectorizada BA04"], ["BA05", "Advanced Multiprensa Dual Pecho y Hombro Selectorizada BA05"], ["BA06", "Advanced BA06-V2 Selectorizada de Fondos y Dominadas Asistidas con 122.5KG"], ["BA07", "Advanced Press de Pecho Selectorizada BA07"], ["BA08", "Advanced Prensa Selectorizada de Hombros BA08"], ["BA09", "Advanced BA09 Selectorizada Curl de Bíceps"], ["BA12", "Advanced Maquina Doble Prensa de Piernas / Sentadilla Selectorizada BA12"], ["BA44", "Advanced Functional Trainer con Jalón dorsal y Remo sentado BA44"], ["BS92", "Strength Multiestación 4 Estaciones 1 Torre BS92"], ["BS94", "Strength Multiestación 10 Estaciones 2 Torres BS94 V2"], ["D2210", "Set de Mancuernas Hexagonales + Rack (2kg - 20kg)"], ["SOP036", "Set de Mancuernas Hexagonales + Rack (2kg - 30kg)"], ["BS101", "Strength Banco Ajustable Multifunción BS101"], ["BA41", "Advanced Doble Polea + Accesorios BA41"], ["BA73", "Advanced Bicicleta Vertical Profesional BA73"], ["BA30", "Advanced Carga de Disco Prensa de Piernas BA30"]];
-function showCatalog(){document.title='Máquinas Binom en 3D · Binom Fitness';$('#stage').remove();const i=$('#info');i.hidden=false;
- $('#ttl').textContent='Máquinas Binom en 3D';$('#meta').textContent='Elige una máquina para verla en 3D y colocarla en tu espacio a tamaño real. Para ver tu sala completa, escanea el QR del planificador.';
- $('#list').innerHTML=CAT.map(([k,n])=>`<li><a href="#m=${encodeURIComponent(k)}&n=${encodeURIComponent(n)}">${n}</a><b>Ver en 3D</b></li>`).join('')}
+
 addEventListener('hashchange',()=>location.reload());
-async function main(){let P;try{P=readPlan()}catch(e){console.error(e)}
+const esc=t=>String(t).replace(/[<&"]/g,c=>({'<':'&lt;','&':'&amp;','"':'&quot;'})[c]);
+function showCatalog(){document.title='Máquinas Binom en 3D · Binom Fitness';
+ $('#main').innerHTML=`<section class="page"><h1>Máquinas Binom en 3D</h1><p class="meta">Elige una máquina para verla en 3D y colocarla en tu espacio a tamaño real. Para ver tu sala completa, escanea el QR del planificador.</p><ul>${CAT.map(([k,n])=>`<li><a href="#m=${encodeURIComponent(k)}&n=${encodeURIComponent(n)}">${esc(n)}</a><b>Ver en 3D</b></li>`).join('')}</ul><div class="cta"><a class="p" href="tel:+34930186466">Llamar</a><a href="https://www.binomfitness.es/">binomfitness.es</a></div></section>`}
+
+const V={};let root,mv,mode='mini',P;
+const MINI=1.2; // la maqueta mide 1,2 m por el lado largo
+async function variant(k){if(V[k])return V[k];
+ const box=new THREE.Box3().setFromObject((root.scale.setScalar(1),root.updateMatrixWorld(true),root)),sz=box.getSize(new THREE.Vector3());
+ const s=k==='mini'?MINI/Math.max(sz.x,sz.z,.01):1;root.scale.setScalar(s);root.updateMatrixWorld(true);
+ const glb=await new GLTFExporter().parseAsync(root,{binary:true});
+ let usdz=null;if(isIOS){try{root.updateMatrixWorld(true);usdz=await new USDZExporter().parse(root)}catch(e){console.warn(e)}}
+ return V[k]={src:URL.createObjectURL(new Blob([glb],{type:'model/gltf-binary'})),ios:usdz&&URL.createObjectURL(new Blob([usdz],{type:'model/vnd.usdz+zip'}))}}
+async function setMode(k){mode=k;document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+ const arb=$('#arb');arb.disabled=true;const v=await variant(k);if(mode!==k)return;
+ mv.setAttribute('ar-scale',k==='mini'?'auto':'fixed');
+ if(v.ios)mv.setAttribute('ios-src',v.ios);else mv.removeAttribute('ios-src');
+ if(mv.getAttribute('src')!==v.src)mv.setAttribute('src',v.src);else arb.disabled=false;
+ hintAR()}
+function hintAR(){const h=$('#hint');
+ if(!mv.canActivateAR){h.textContent=isMob?'Este móvil no admite realidad aumentada en el navegador. Prueba con Chrome (Android) o Safari (iPhone).':'Abre este enlace en el móvil para verlo en realidad aumentada.';return}
+ h.textContent=mode==='mini'?'Apunta a una mesa o al suelo y mueve el móvil despacio hasta que aparezca la maqueta.':'Ponte en el centro de la sala, apunta al suelo y mueve el móvil despacio. Aparecerá a tamaño real.'}
+
+async function main(){try{P=readPlan()}catch(e){console.error(e)}
  if(!P){showCatalog();return}
  stb.style.width='10%';
- const root=await build(P);stt.textContent='Preparando la realidad aumentada…';stb.style.width='96%';
- const glb=await new GLTFExporter().parseAsync(root,{binary:true});
- const mv=document.createElement('model-viewer');
- if(P.m)mv.src='models/'+P.m+'.glb';else mv.src=URL.createObjectURL(new Blob([glb],{type:'model/gltf-binary'}));
- if(isIOS){try{const u=await new USDZExporter().parse(root);mv.setAttribute('ios-src',URL.createObjectURL(new Blob([u],{type:'model/vnd.usdz+zip'})))}catch(e){console.warn(e)}}
- Object.assign(mv,{alt:'Sala de fitness en 3D'});
+ root=await build(P);stt.textContent='Preparando la realidad aumentada…';stb.style.width='96%';
+ mv=document.createElement('model-viewer');mv.alt=P.m?'Máquina en 3D':'Sala de fitness en 3D';
  ['ar','camera-controls'].forEach(a=>mv.setAttribute(a,''));
- mv.setAttribute('ar-modes',P.m?'webxr scene-viewer quick-look':'webxr quick-look');
- mv.setAttribute('ar-scale','fixed');mv.setAttribute('ar-placement','floor');mv.setAttribute('shadow-intensity','1');
- mv.setAttribute('environment-image','neutral');mv.setAttribute('camera-orbit',P.m?'35deg 72deg 115%':'30deg 55deg 105%');mv.setAttribute('touch-action','pan-y');
- const btn=document.createElement('button');btn.slot='ar-button';btn.className='ar';
- btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>Ver en tu espacio';
- mv.appendChild(btn);
- const hint=document.createElement('p');hint.className='hint';hint.textContent='Arrastra para girar · pellizca para acercar';mv.appendChild(hint);
- mv.addEventListener('load',()=>{$('#st').remove();
-  if(!mv.canActivateAR)hint.textContent=isMob?'Este móvil no admite realidad aumentada en el navegador. Prueba con Chrome (Android) o Safari (iPhone).':'Abre este enlace en el móvil para verlo en realidad aumentada.'});
- mv.addEventListener('ar-status',e=>{if(e.detail.status==='failed')hint.textContent='No se pudo abrir la realidad aumentada. Comprueba que Chrome tiene permiso de cámara y que el móvil es compatible con ARCore.'});
- $('#stage').appendChild(mv);
- // ficha
- $('#info').hidden=false;
- if(P.m){$('#ttl').textContent=P.n||P.m;$('#meta').innerHTML='Modelo 3D a tamaño real. <a href="#" style="color:var(--blue)">Ver todas las máquinas</a>';$('#list').remove();return}
- if(P.t)$('#ttl').textContent=P.t;
+ mv.setAttribute('ar-modes',P.m?'webxr scene-viewer quick-look':'webxr quick-look');mv.setAttribute('ar-placement','floor');
+ mv.setAttribute('shadow-intensity','1');mv.setAttribute('environment-image','neutral');mv.setAttribute('touch-action','none');
+ mv.setAttribute('camera-orbit',P.m?'35deg 72deg 110%':'30deg 50deg 100%');mv.setAttribute('interaction-prompt','none');
+ $('#stage').prepend(mv);
+ mv.addEventListener('load',()=>{$('#st')?.remove();$('#dock').hidden=false;$('#arb').disabled=false;hintAR()});
+ mv.addEventListener('ar-status',e=>{if(e.detail.status==='failed')$('#hint').textContent='No se pudo abrir la realidad aumentada. Comprueba que Chrome tiene permiso de cámara y que el móvil es compatible con ARCore.'});
+ $('#arb').onclick=()=>mv.activateAR();
+ // ficha desplegable
+ const chip=$('#chip'),sh=$('#sheet');
+ const tog=o=>{sh.hidden=!o;chip.setAttribute('aria-expanded',o)};
+ chip.onclick=()=>tog(sh.hidden);$('#sx').onclick=()=>tog(false);sh.onclick=e=>{if(e.target===sh)tog(false)};
+ addEventListener('keydown',e=>{if(e.key==='Escape')tog(false)});
+ if(P.m){$('#seg').hidden=true;mv.setAttribute('ar-scale','fixed');mv.src='models/'+P.m+'.glb';
+  if(isIOS){root.updateMatrixWorld(true);try{const u=await new USDZExporter().parse(root);mv.setAttribute('ios-src',URL.createObjectURL(new Blob([u],{type:'model/vnd.usdz+zip'})))}catch(e){}}
+  mode='real';chip.hidden=false;$('#chipt').textContent=P.n||P.m;$('#ttl').textContent=P.n||P.m;
+  $('#meta').innerHTML='Modelo 3D a tamaño real. <a href="#" style="color:var(--blue)">Ver todas las máquinas</a>';$('#list').remove();return}
  const cnt=(P.n||[]).reduce((a,[,c])=>a+c,0);
+ chip.hidden=false;$('#chipt').textContent=`Tu sala · ${cnt} ${cnt===1?'máquina':'máquinas'}`;
+ if(P.t)$('#ttl').textContent=P.t;
  $('#meta').textContent=`${nf(P.a||0,1)} m² · ${cnt} ${cnt===1?'máquina':'máquinas'}. Las paredes salen bajas para que se vea la distribución.`;
- $('#list').innerHTML=(P.n||[]).map(([n,c])=>`<li><span>${n.replace(/[<&]/g,s=>s==='<'?'&lt;':'&amp;')}</span><b>× ${c}</b></li>`).join('');
+ $('#list').innerHTML=(P.n||[]).map(([n,c])=>`<li><span>${esc(n)}</span><b>× ${c}</b></li>`).join('');
+ $('#seg').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==mode)setMode(b.dataset.k)};
+ await setMode('mini');
 }
 main().catch(e=>{console.error(e);stt.textContent='No se pudo cargar la sala. Revisa la conexión y vuelve a abrir el enlace.'});
 </script>
