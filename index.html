@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tu sala en 3D · Binom Fitness</title>
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Public+Sans:ital,wght@1,900&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+<style>
+:root{--blue:#1027d1;--ink:#000;--paper:#fff;--grey:#f2f2f2;--mute:#5d6066}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:Poppins,system-ui,sans-serif;color:var(--ink);background:var(--paper);display:flex;flex-direction:column;min-height:100dvh}
+header{background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top))}
+.logo{font-family:'Public Sans',sans-serif;font-style:italic;font-weight:900;font-size:24px;letter-spacing:.02em;text-transform:uppercase;color:#fff;text-decoration:none}
+header a.tel{color:#fff;font-size:14px;text-decoration:none;font-weight:500}
+main{flex:1;display:flex;flex-direction:column}
+.stage{position:relative;flex:1;min-height:58dvh;background:linear-gradient(#eef0f6,#fff)}
+model-viewer{width:100%;height:100%;position:absolute;inset:0;--poster-color:transparent}
+#st{position:absolute;left:0;right:0;top:45%;text-align:center;padding:0 24px;color:var(--mute);font-size:15px}
+#st .bar{width:180px;height:4px;background:#dfe2ea;border-radius:2px;margin:14px auto 0;overflow:hidden}
+#st .bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .3s}
+.ar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);border:0;background:var(--blue);color:#fff;font:600 17px Poppins,sans-serif;padding:16px 28px;border-radius:999px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(16,39,209,.35);white-space:nowrap;cursor:pointer}
+.ar svg{width:22px;height:22px}
+.hint{position:absolute;left:0;right:0;bottom:84px;text-align:center;font-size:13px;color:var(--mute);padding:0 20px}
+section.info{padding:22px 18px 28px;max-width:720px;width:100%;margin:0 auto}
+h1{font-family:'Public Sans',sans-serif;font-style:italic;font-weight:900;text-transform:uppercase;font-size:30px;line-height:1;letter-spacing:-.01em}
+.meta{color:var(--mute);margin-top:8px;font-size:15px}
+ul{list-style:none;padding:0;margin-top:18px;border-top:1px solid #e4e4e4}
+li{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #e4e4e4;font-size:15px}
+li b{font-weight:600;color:var(--blue);white-space:nowrap}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.cta a{flex:1;min-width:150px;text-align:center;text-decoration:none;font-weight:600;padding:14px 16px;border-radius:999px;border:2px solid #000;color:#000}
+.cta a.p{background:#000;color:#fff}
+.empty{padding:60px 24px;text-align:center;color:var(--mute)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><a class="logo" href="https://www.binomfitness.es/">Binom</a><a class="tel" href="tel:+34930186466">+34 930 18 64 66</a></header>
+<main>
+ <div class="stage" id="stage">
+  <div id="st"><span id="stt">Montando tu sala en 3D…</span><div class="bar"><i id="stb"></i></div></div>
+ </div>
+ <section class="info" id="info" hidden>
+  <h1 id="ttl">Tu sala Binom</h1>
+  <p class="meta" id="meta"></p>
+  <ul id="list"></ul>
+  <div class="cta"><a class="p" href="tel:+34930186466">Llamar</a><a href="https://www.binomfitness.es/">binomfitness.es</a></div>
+ </section>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+import {USDZExporter} from 'three/addons/exporters/USDZExporter.js';
+import {inflateSync,strFromU8} from 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js';
+
+const $=s=>document.querySelector(s),stt=$('#stt'),stb=$('#stb');
+const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform);
+const isMob=isIOS||/Android/i.test(navigator.userAgent);
+const nf=(n,d=0)=>n.toLocaleString('es-ES',{maximumFractionDigits:d,minimumFractionDigits:d});
+
+function readPlan(){const h=location.hash.slice(1),q=new URLSearchParams(h);const p=q.get('p');
+ if(p){const b=atob(p.replace(/-/g,'+').replace(/_/g,'/'));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return JSON.parse(strFromU8(inflateSync(u)))}
+ const m=q.get('m');if(m)return{m};return null}
+
+const loader=new GLTFLoader(),cache={};
+const model=k=>cache[k]=cache[k]||new Promise((ok,ko)=>loader.load('models/'+k+'.glb',g=>ok(g.scene),undefined,ko));
+const mat=c=>new THREE.MeshStandardMaterial({color:new THREE.Color(c),roughness:.85,metalness:0});
+const std=o=>o.traverse(n=>{if(n.isMesh&&n.material?.isMeshBasicMaterial){const m=n.material;n.material=new THREE.MeshStandardMaterial({map:m.map,color:m.color,roughness:1,metalness:0})}});
+
+async function build(P){const root=new THREE.Group();
+ if(P.m){root.add((await model(P.m)).clone(true));std(root);return root}
+ // suelo
+ const shp=new THREE.Shape(P.poly.map(([x,y])=>new THREE.Vector2(x,-y)));
+ const fl=new THREE.Mesh(new THREE.ShapeGeometry(shp),mat(P.fl));fl.rotation.x=-Math.PI/2;root.add(fl);
+ // paredes bajas, por fuera del contorno
+ let A=0;P.poly.forEach((a,i)=>{const b=P.poly[(i+1)%P.poly.length];A+=a[0]*b[1]-b[0]*a[1]});const sg=A>0?1:-1;
+ P.poly.forEach((a,i)=>{const b=P.poly[(i+1)%P.poly.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(!len)return;
+  const nx=dy/len*sg,ny=-dx/len*sg; // normal hacia fuera
+  const w=new THREE.Mesh(new THREE.BoxGeometry(len+.1,.4,.1),mat(P.wc));
+  w.position.set((a[0]+b[0])/2+nx*.05,.2,(a[1]+b[1])/2+ny*.05);w.rotation.y=-Math.atan2(dy,dx);root.add(w)});
+ const keys=[...new Set(P.it.filter(i=>i[0]).map(i=>i[0]))];let done=0;
+ await Promise.all(keys.map(k=>model(k).then(()=>{done++;stb.style.width=(15+80*done/keys.length)+'%'})));
+ for(const it of P.it){let o;
+  if(it[0]){o=(await model(it[0])).clone(true);std(o)}
+  else{const [,, , ,w,d,h,c,y0]=it;o=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));b.position.y=h/2+(y0||0);o.add(b)}
+  o.position.set(it[1],0,it[2]);o.rotation.y=-it[3]*Math.PI/180;root.add(o)}
+ return root}
+
+async function main(){let P;try{P=readPlan()}catch(e){console.error(e)}
+ if(!P){$('#stage').innerHTML='<p class="empty">Este enlace no trae ningún plano. Abre el QR que genera el planificador de Binom Fitness.</p>';return}
+ stb.style.width='10%';
+ const root=await build(P);stt.textContent='Preparando la realidad aumentada…';stb.style.width='96%';
+ const glb=await new GLTFExporter().parseAsync(root,{binary:true});
+ const mv=document.createElement('model-viewer');
+ if(P.m)mv.src='models/'+P.m+'.glb';else mv.src=URL.createObjectURL(new Blob([glb],{type:'model/gltf-binary'}));
+ if(isIOS){try{const u=await new USDZExporter().parse(root);mv.setAttribute('ios-src',URL.createObjectURL(new Blob([u],{type:'model/vnd.usdz+zip'})))}catch(e){console.warn(e)}}
+ Object.assign(mv,{alt:'Sala de fitness en 3D'});
+ ['ar','camera-controls'].forEach(a=>mv.setAttribute(a,''));
+ mv.setAttribute('ar-modes',P.m?'webxr scene-viewer quick-look':'webxr quick-look');
+ mv.setAttribute('ar-scale','fixed');mv.setAttribute('ar-placement','floor');mv.setAttribute('shadow-intensity','1');
+ mv.setAttribute('environment-image','neutral');mv.setAttribute('camera-orbit',P.m?'35deg 72deg 115%':'30deg 55deg 105%');mv.setAttribute('touch-action','pan-y');
+ const btn=document.createElement('button');btn.slot='ar-button';btn.className='ar';
+ btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>Ver en tu espacio';
+ mv.appendChild(btn);
+ const hint=document.createElement('p');hint.className='hint';hint.textContent='Arrastra para girar · pellizca para acercar';mv.appendChild(hint);
+ mv.addEventListener('load',()=>{$('#st').remove();
+  if(!mv.canActivateAR)hint.textContent=isMob?'Este móvil no admite realidad aumentada en el navegador. Prueba con Chrome (Android) o Safari (iPhone).':'Abre este enlace en el móvil para verlo en realidad aumentada.'});
+ mv.addEventListener('ar-status',e=>{if(e.detail.status==='failed')hint.textContent='No se pudo abrir la realidad aumentada. Comprueba que Chrome tiene permiso de cámara y que el móvil es compatible con ARCore.'});
+ $('#stage').appendChild(mv);
+ // ficha
+ $('#info').hidden=false;
+ if(P.m){$('#ttl').textContent=P.n||P.m;$('#meta').textContent='Modelo 3D a tamaño real.';$('#list').remove();return}
+ if(P.t)$('#ttl').textContent=P.t;
+ const cnt=(P.n||[]).reduce((a,[,c])=>a+c,0);
+ $('#meta').textContent=`${nf(P.a||0,1)} m² · ${cnt} ${cnt===1?'máquina':'máquinas'}. Las paredes salen bajas para que se vea la distribución.`;
+ $('#list').innerHTML=(P.n||[]).map(([n,c])=>`<li><span>${n.replace(/[<&]/g,s=>s==='<'?'&lt;':'&amp;')}</span><b>× ${c}</b></li>`).join('');
+}
+main().catch(e=>{console.error(e);stt.textContent='No se pudo cargar la sala. Revisa la conexión y vuelve a abrir el enlace.'});
+</script>
+</body>
+</html>
