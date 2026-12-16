@@ -24,6 +24,7 @@ canvas.gl{display:block;width:100%;height:100%;touch-action:none}
 #st .bar{width:180px;height:4px;background:#dfe2ea;border-radius:2px;margin:14px auto 0;overflow:hidden}
 #st .bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .3s}
 .chip{position:absolute;top:14px;left:14px;z-index:2;border:0;background:#fff;color:#000;font:600 14px Poppins,sans-serif;padding:10px 16px;border-radius:999px;box-shadow:0 2px 12px rgba(0,0,0,.12);display:flex;gap:8px;align-items:center;cursor:pointer}
+.wb{left:auto;right:14px}.wb[aria-pressed=true]{background:#000;color:#fff}
 .chip svg{width:14px;height:14px;transition:transform .2s}
 .chip[aria-expanded=true] svg{transform:rotate(180deg)}
 .dock{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 16px max(18px,env(safe-area-inset-bottom));pointer-events:none}
@@ -59,6 +60,7 @@ li b{font-weight:600;color:var(--blue);white-space:nowrap}
  <div class="stage" id="stage">
   <div id="st"><span id="stt">Montando tu sala en 3D…</span><div class="bar"><i id="stb"></i></div></div>
   <button class="chip" id="chip" aria-expanded="false" aria-controls="sheet" hidden><span id="chipt">Tu sala</span><svg viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  <button class="chip wb" id="wb" type="button" aria-pressed="false" hidden>Quitar paredes</button>
   <div class="dock" id="dock" hidden>
    <div class="seg" id="seg" role="group" aria-label="Tamaño en realidad aumentada"><button data-k="mini" aria-pressed="true">Maqueta</button><button data-k="real" aria-pressed="false">Tamaño real</button></div>
    <button class="ar" id="arb" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>Ver en tu espacio</button>
@@ -99,7 +101,7 @@ const kind=it=>it[9]||(it[7]==='#cfe2ee'?'mirror':it[8]===.9?'win':it[6]>=2.9?'c
 
 // Monta la sala igual que el visor 3D del planificador.
 // ar: 'mini' (maqueta, paredes translúcidas) | 'real' (sin paredes, solo zócalo) | null (visor web, con paredes recortables)
-async function build(P,ar=null){const root=new THREE.Group(),walls=[];
+async function build(P,ar=null){const root=new THREE.Group(),walls=[],wallItems=[],E=[];
  const shadow=m=>{m.castShadow=m.receiveShadow=true;return m};
  if(P.m){const o=(await model(P.m)).clone(true);if(ar)std(o);o.traverse(n=>{if(n.isMesh)shadow(n)});root.add(o);return{root,walls}}
  const H=P.h||3,t=.15;
@@ -112,7 +114,7 @@ async function build(P,ar=null){const root=new THREE.Group(),walls=[];
   const wm=mat(P.wc,{roughness:.9,transparent:ar!=='real',opacity:ar==='mini'?.3:1,depthWrite:ar!=='mini'});
   const m=new THREE.Mesh(new THREE.BoxGeometry(len+t,wh,t),wm);m.position.set(mx+nx*t/2,wh/2,my+ny*t/2);m.rotation.y=rot;m.receiveShadow=true;root.add(m);
   const sk=new THREE.Mesh(new THREE.BoxGeometry(len,.08,.02),mat('#2a2c30'));sk.position.set(mx-nx*.01,.04,my-ny*.01);sk.rotation.y=rot;root.add(sk);
-  walls.push({m,sk,ox:nx,oz:ny,cx:mx,cz:my})});
+  walls.push({m,sk,ox:nx,oz:ny,cx:mx,cz:my});E.push({a,ux:dx/len,uy:dy/len,nx,ny,len})});
  const keys=[...new Set(P.it.filter(i=>i[0]).map(i=>i[0]))];let done=0;
  await Promise.all(keys.map(k=>model(k).then(()=>{done++;stb.style.width=(15+75*done/keys.length)+'%'})));
  for(const it of P.it){const g=new THREE.Group();
@@ -126,18 +128,26 @@ async function build(P,ar=null){const root=new THREE.Group(),walls=[];
      for(let k=1;k<w;k++){const l=bx(.012,h,.01,'#8f9499',.3);l.position.set(-w/2+k,l.position.y,-.016)}break}
     case'col':bx(w,H,d,'#8d9096');break;
     default:bx(w,h,d,c,it[8]||0)}}
-  g.position.set(it[1],0,it[2]);g.rotation.y=-it[3]*Math.PI/180;root.add(g)}
- return{root,walls}}
+  g.position.set(it[1],0,it[2]);g.rotation.y=-it[3]*Math.PI/180;root.add(g);
+  // puertas, ventanas y espejos: siempre pegados y alineados a la pared más cercana
+  const k=!it[0]&&kind(it);
+  if(k==='door'||k==='win'||k==='mirror'){let best=null;
+   for(const e of E){const rx=it[1]-e.a[0],ry=it[2]-e.a[1],m=Math.min(.5,it[4]/2/e.len),t=Math.max(m*e.len,Math.min(e.len*(1-m),rx*e.ux+ry*e.uy));
+    const px=e.a[0]+e.ux*t,py=e.a[1]+e.uy*t,d=Math.hypot(it[1]-px,it[2]-py);if(!best||d<best.d)best={d,px,py,e}}
+   if(best&&best.d<.6){const e=best.e,ix=-e.nx,iy=-e.ny,dd=k==='mirror'?.04:.12;
+    g.position.set(best.px+ix*dd/2,0,best.py+iy*dd/2);g.rotation.y=Math.atan2(-ix,-iy);
+    wallItems.push({g,ox:e.nx,oz:e.ny,cx:g.position.x,cz:g.position.z})}}}
+ return{root,walls,wallItems}}
 
 // ---------- visor web ----------
-let R,scene,cam,ctl,walls=[];
+let R,scene,cam,ctl,walls=[],wallItems=[],noWalls=false;
 async function viewer(P){const stage=$('#stage');
  R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
  R.outputColorSpace=THREE.SRGBColorSpace;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1;R.useLegacyLights=true;
  R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.domElement.className='gl';stage.prepend(R.domElement);
  scene=new THREE.Scene();const pm=new THREE.PMREMGenerator(R);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;
  scene.add(new THREE.HemisphereLight(0xffffff,0x8a8478,.8));
- const built=await build(P);walls=built.walls;scene.add(built.root);
+ const built=await build(P);walls=built.walls;wallItems=built.wallItems;scene.add(built.root);
  const box=new THREE.Box3().setFromObject(built.root),sz=box.getSize(new THREE.Vector3()),ct=box.getCenter(new THREE.Vector3()),M=Math.max(sz.x,sz.z);
  const E=Math.max(15,M/2+1),dl=new THREE.DirectionalLight(0xffffff,1.8);dl.position.set(ct.x-4,8,ct.z-5);dl.target.position.copy(ct);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);
  Object.assign(dl.shadow.camera,{left:-E,right:E,top:E,bottom:-E,near:.5,far:60});dl.shadow.bias=-.0005;scene.add(dl,dl.target);
@@ -148,7 +158,8 @@ async function viewer(P){const stage=$('#stage');
  ctl.minDistance=P.m?.8:2;ctl.maxDistance=r*2.5;
  const fit=()=>{const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};fit();addEventListener('resize',fit);
  R.setAnimationLoop(()=>{ctl.update();const c=cam.position;
-  for(const w of walls){const out=(c.x-w.cx)*w.ox+(c.z-w.cz)*w.oz>0;w.m.material.opacity=out?.12:1;w.m.material.transparent=true;w.m.material.depthWrite=!out;w.sk.visible=!out}
+  for(const w of walls){const out=(c.x-w.cx)*w.ox+(c.z-w.cz)*w.oz>0;w.m.visible=!noWalls;w.m.material.opacity=out?.12:1;w.m.material.transparent=true;w.m.material.depthWrite=!out;w.sk.visible=!out&&!noWalls}
+  for(const w of wallItems)w.g.visible=!noWalls&&(c.x-w.cx)*w.ox+(c.z-w.cz)*w.oz<=.05;
   R.render(scene,cam)})}
 
 // ---------- realidad aumentada (model-viewer solo para abrir la cámara) ----------
@@ -196,6 +207,7 @@ async function main(){try{P=readPlan()}catch(e){console.error(e)}
   if(isIOS){const {root}=await build(P,'real');root.updateMatrixWorld(true);try{const u=await new USDZExporter().parse(root);mv.setAttribute('ios-src',URL.createObjectURL(new Blob([u],{type:'model/vnd.usdz+zip'})))}catch(e){}}
   chip.hidden=false;$('#chipt').textContent=P.n||P.m;$('#ttl').textContent=P.n||P.m;
   $('#meta').innerHTML='Modelo 3D a tamaño real. <a href="#" style="color:var(--blue)">Ver todas las máquinas</a>';$('#list').remove();return}
+ const wb=$('#wb');wb.hidden=false;wb.onclick=()=>{noWalls=!noWalls;wb.setAttribute('aria-pressed',noWalls);wb.textContent=noWalls?'Mostrar paredes':'Quitar paredes'};
  const cnt=(P.n||[]).reduce((a,[,c])=>a+c,0);
  chip.hidden=false;$('#chipt').textContent=`Tu sala · ${cnt} ${cnt===1?'máquina':'máquinas'}`;
  if(P.t)$('#ttl').textContent=P.t;
