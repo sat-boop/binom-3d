@@ -93,20 +93,48 @@ const std=o=>o.traverse(n=>{if(n.isMesh&&n.material?.isMeshBasicMaterial){const 
 
 async function build(P){const root=new THREE.Group();
  if(P.m){root.add((await model(P.m)).clone(true));std(root);return root}
+ const WH=.4,WT=.1;
  // suelo
  const shp=new THREE.Shape(P.poly.map(([x,y])=>new THREE.Vector2(x,-y)));
  const fl=new THREE.Mesh(new THREE.ShapeGeometry(shp),mat(P.fl));fl.rotation.x=-Math.PI/2;root.add(fl);
- // paredes bajas, por fuera del contorno
+ // elementos de sala: tipo (versiones antiguas del enlace no lo traen)
+ const kind=it=>it[9]||(it[7]==='#cfe2ee'?'mirror':it[8]===.9?'win':it[6]>=2.9?'col':it[6]>=2&&it[5]<=.15?'door':'box');
+ const wallMat=mat(P.wc),glass=new THREE.MeshStandardMaterial({color:0xb9d6e8,roughness:.08,metalness:0,transparent:true,opacity:.55});
+ const mirrorMat=new THREE.MeshStandardMaterial({color:0xe9eef2,roughness:.05,metalness:.9});
+ const markMat=new THREE.MeshStandardMaterial({color:0xd8dadd,roughness:.9});
  let A=0;P.poly.forEach((a,i)=>{const b=P.poly[(i+1)%P.poly.length];A+=a[0]*b[1]-b[0]*a[1]});const sg=A>0?1:-1;
+ const open=P.it.filter(it=>!it[0]&&['door','win'].includes(kind(it)));
  P.poly.forEach((a,i)=>{const b=P.poly[(i+1)%P.poly.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(!len)return;
-  const nx=dy/len*sg,ny=-dx/len*sg; // normal hacia fuera
-  const w=new THREE.Mesh(new THREE.BoxGeometry(len+.1,.4,.1),mat(P.wc));
-  w.position.set((a[0]+b[0])/2+nx*.05,.2,(a[1]+b[1])/2+ny*.05);w.rotation.y=-Math.atan2(dy,dx);root.add(w)});
+  const ux=dx/len,uy=dy/len,nx=uy*sg,ny=-ux*sg,rot=-Math.atan2(dy,dx); // n: hacia fuera
+  // huecos de esta pared
+  const cuts=[];
+  for(const it of open){const rx=it[1]-a[0],ry=it[2]-a[1],t=rx*ux+ry*uy,dist=Math.abs(rx*nx+ry*ny);if(dist>.3||t<-.2||t>len+.2)continue;
+   const w=it[4];cuts.push({s0:Math.max(0,t-w/2),s1:Math.min(len,t+w/2),k:kind(it),w})}
+  cuts.sort((p,q)=>p.s0-q.s0);
+  const seg=(s0,s1,m,h=WH,th=WT)=>{const L=s1-s0+(s0<=0?WT/2:0)+(s1>=len?WT/2:0);if(L<=.01)return;const c=(s0+s1)/2+((s1>=len?WT/2:0)-(s0<=0?WT/2:0))/2;
+   const g=new THREE.Mesh(new THREE.BoxGeometry(L,h,th),m);g.position.set(a[0]+ux*c+nx*WT/2,h/2,a[1]+uy*c+ny*WT/2);g.rotation.y=rot;root.add(g)};
+  let s=0;
+  for(const c of cuts){if(c.s0>s)seg(s,c.s0,wallMat);
+   if(c.k==='win')seg(c.s0,c.s1,glass);
+   else{// puerta: umbral y arco de apertura en el suelo, hacia dentro
+    const th=new THREE.Mesh(new THREE.BoxGeometry(c.s1-c.s0,.012,WT),markMat);th.position.set(a[0]+ux*(c.s0+c.s1)/2+nx*WT/2,.006,a[1]+uy*(c.s0+c.s1)/2+ny*WT/2);th.rotation.y=rot;root.add(th);
+    const leaves=c.w>1.2?[[c.s0,1],[c.s1,-1]]:[[c.s0,1]],r=c.w>1.2?(c.s1-c.s0)/2:(c.s1-c.s0);
+    for(const[h0,dir]of leaves){const hx=a[0]+ux*h0,hy=a[1]+uy*h0,ex=ux*dir,ey=uy*dir,ix=-nx,iy=-ny;
+     const pts=[];for(let k=0;k<=24;k++){const q=k/24*Math.PI/2;pts.push(new THREE.Vector3(hx+(ex*Math.cos(q)+ix*Math.sin(q))*r,.008,hy+(ey*Math.cos(q)+iy*Math.sin(q))*r))}
+     const arc=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.012,4,false),markMat);root.add(arc);
+     const lf=new THREE.Mesh(new THREE.BoxGeometry(.04,WH,r),wallMat);lf.position.set(hx+ix*r/2,WH/2,hy+iy*r/2);lf.rotation.y=Math.atan2(ix,iy);root.add(lf)}}
+   s=Math.max(s,c.s1)}
+  if(s<len)seg(s,len,wallMat)});
  const keys=[...new Set(P.it.filter(i=>i[0]).map(i=>i[0]))];let done=0;
  await Promise.all(keys.map(k=>model(k).then(()=>{done++;stb.style.width=(15+80*done/keys.length)+'%'})));
- for(const it of P.it){let o;
+ for(const it of P.it){let o;const k=it[0]?null:kind(it);
+  if(k==='door'||k==='win')continue;
   if(it[0]){o=(await model(it[0])).clone(true);std(o)}
-  else{const [,, , ,w,d,h,c,y0]=it;o=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));b.position.y=h/2+(y0||0);o.add(b)}
+  else{const [,, , ,w,d,h,c,y0]=it;o=new THREE.Group();let b;
+   if(k==='col'){b=new THREE.Mesh(new THREE.BoxGeometry(w,WH,d),wallMat);b.position.y=WH/2}
+   else if(k==='mirror'){b=new THREE.Mesh(new THREE.BoxGeometry(w,WH-.04,.02),mirrorMat);b.position.y=(WH-.04)/2+.02}
+   else{b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));b.position.y=h/2+(y0||0)}
+   o.add(b)}
   o.position.set(it[1],0,it[2]);o.rotation.y=-it[3]*Math.PI/180;root.add(o)}
  return root}
 
