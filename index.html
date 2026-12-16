@@ -126,7 +126,8 @@ async function build(P,ar=null){const root=new THREE.Group(),walls=[],wallItems=
     case'doorg':{const al='#8a8f95',am={metalness:.6,roughness:.35},gl={transparent:true,opacity:.35,metalness:.2,roughness:.05};
      const at=(m,x,z=0)=>{m.position.x=x;m.position.z=z;return m};
      bx(w,.05,.06,al,h-.05,am);bx(w,.04,.06,al,0,am);at(bx(.05,h,.06,al,0,am),-w/2+.025);at(bx(.05,h,.06,al,0,am),w/2-.025);bx(.03,h-.09,.05,al,.04,am);
-     [-1,1].forEach(k=>{const g2=at(bx(w/2-.065,h-.09,.012,'#bfdcec',.04,gl),k*w/4);g2.castShadow=false;[-.04,.04].forEach(z=>at(bx(.022,.8,.022,'#d2d5d9',.65,{metalness:.9,roughness:.2}),k*.08,z))});break}
+     [-1,1].forEach(k=>{const n0=g.children.length,hx=k*(w/2-.05);const g2=at(bx(w/2-.065,h-.09,.012,'#bfdcec',.04,gl),k*w/4);g2.castShadow=false;[-.04,.04].forEach(z=>at(bx(.022,.8,.022,'#d2d5d9',.65,{metalness:.9,roughness:.2}),k*.08,z));
+      if((it[10]||0)&(k<0?2:1)){const pv=new THREE.Group();pv.position.x=hx;g.children.slice(n0).forEach(m=>{g.remove(m);m.position.x-=hx;pv.add(m)});pv.rotation.y=k<0?Math.PI/2:-Math.PI/2;g.add(pv)}});break}
     case'win':{const m=bx(w,h,.05,'#9fc6e0',.9,{transparent:true,opacity:.6,metalness:.4,roughness:.15});m.castShadow=false;break}
     case'mirror':{bx(w+.04,h+.04,.02,'#b9bcc0',.28,{metalness:.6,roughness:.3});const f=bx(w,h,.005,'#dfe9ef',.3,{metalness:1,roughness:.05});f.position.z=-.012;
      for(let k=1;k<w;k++){const l=bx(.012,h,.01,'#8f9499',.3);l.position.set(-w/2+k,l.position.y,-.016)}break}
