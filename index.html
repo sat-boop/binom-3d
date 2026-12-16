@@ -18,7 +18,8 @@ header{position:relative;z-index:3;height:var(--hd);background:#000;color:#fff;d
 .logo{font-family:'Public Sans',sans-serif;font-style:italic;font-weight:900;font-size:24px;letter-spacing:.02em;text-transform:uppercase;color:#fff;text-decoration:none}
 header a.tel{color:#fff;font-size:14px;text-decoration:none;font-weight:500}
 .stage{position:relative;height:calc(100dvh - var(--hd));background:linear-gradient(#eef0f6,#fff);overflow:hidden}
-model-viewer{width:100%;height:100%;--poster-color:transparent}
+canvas.gl{display:block;width:100%;height:100%;touch-action:none}
+.arhost{position:absolute;width:2px;height:2px;left:0;top:0;opacity:0;pointer-events:none}
 #st{position:absolute;left:0;right:0;top:42%;text-align:center;padding:0 24px;color:var(--mute);font-size:15px}
 #st .bar{width:180px;height:4px;background:#dfe2ea;border-radius:2px;margin:14px auto 0;overflow:hidden}
 #st .bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .3s}
@@ -61,7 +62,7 @@ li b{font-weight:600;color:var(--blue);white-space:nowrap}
   <div class="dock" id="dock" hidden>
    <div class="seg" id="seg" role="group" aria-label="Tamaño en realidad aumentada"><button data-k="mini" aria-pressed="true">Maqueta</button><button data-k="real" aria-pressed="false">Tamaño real</button></div>
    <button class="ar" id="arb" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>Ver en tu espacio</button>
-   <p class="hint" id="hint">Arrastra para girar · pellizca para acercar</p>
+   <p class="hint" id="hint"></p>
   </div>
   <div class="sheet" id="sheet" hidden><div class="in" role="dialog" aria-labelledby="ttl">
    <div class="top"><div><h1 id="ttl">Tu sala Binom</h1><p class="meta" id="meta"></p></div><button class="x" id="sx" aria-label="Cerrar">×</button></div>
@@ -75,12 +76,15 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {USDZExporter} from 'three/addons/exporters/USDZExporter.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {inflateSync,strFromU8} from 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js';
 
 const $=s=>document.querySelector(s),stt=$('#stt'),stb=$('#stb');
 const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform);
 const isMob=isIOS||/Android/i.test(navigator.userAgent);
 const nf=(n,d=0)=>n.toLocaleString('es-ES',{maximumFractionDigits:d,minimumFractionDigits:d});
+const esc=t=>String(t).replace(/[<&"]/g,c=>({'<':'&lt;','&':'&amp;','"':'&quot;'})[c]);
 
 function readPlan(){const h=location.hash.slice(1),q=new URLSearchParams(h);const p=q.get('p');
  if(p){const b=atob(p.replace(/-/g,'+').replace(/_/g,'/'));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return JSON.parse(strFromU8(inflateSync(u)))}
@@ -88,107 +92,114 @@ function readPlan(){const h=location.hash.slice(1),q=new URLSearchParams(h);cons
 
 const loader=new GLTFLoader(),cache={};
 const model=k=>cache[k]=cache[k]||new Promise((ok,ko)=>loader.load('models/'+k+'.glb',g=>ok(g.scene),undefined,ko));
-const mat=c=>new THREE.MeshStandardMaterial({color:new THREE.Color(c),roughness:.85,metalness:0});
+const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:new THREE.Color(c),roughness:.7,metalness:.05,envMapIntensity:.15,...o});
 const std=o=>o.traverse(n=>{if(n.isMesh&&n.material?.isMeshBasicMaterial){const m=n.material;n.material=new THREE.MeshStandardMaterial({map:m.map,color:m.color,roughness:1,metalness:0})}});
+// tipo de elemento de sala (los enlaces antiguos no lo traen)
+const kind=it=>it[9]||(it[7]==='#cfe2ee'?'mirror':it[8]===.9?'win':it[6]>=2.9?'col':it[6]>=2&&it[5]<=.15?'door':'box');
 
-async function build(P){const root=new THREE.Group();
- if(P.m){root.add((await model(P.m)).clone(true));std(root);return root}
- const WH=.4,WT=.1;
- // suelo
+// Monta la sala igual que el visor 3D del planificador.
+// ar: 'mini' (maqueta, paredes translúcidas) | 'real' (sin paredes, solo zócalo) | null (visor web, con paredes recortables)
+async function build(P,ar=null){const root=new THREE.Group(),walls=[];
+ const shadow=m=>{m.castShadow=m.receiveShadow=true;return m};
+ if(P.m){const o=(await model(P.m)).clone(true);if(ar)std(o);o.traverse(n=>{if(n.isMesh)shadow(n)});root.add(o);return{root,walls}}
+ const H=P.h||3,t=.15;
  const shp=new THREE.Shape(P.poly.map(([x,y])=>new THREE.Vector2(x,-y)));
- const fl=new THREE.Mesh(new THREE.ShapeGeometry(shp),mat(P.fl));fl.rotation.x=-Math.PI/2;root.add(fl);
- // elementos de sala: tipo (versiones antiguas del enlace no lo traen)
- const kind=it=>it[9]||(it[7]==='#cfe2ee'?'mirror':it[8]===.9?'win':it[6]>=2.9?'col':it[6]>=2&&it[5]<=.15?'door':'box');
- const wallMat=mat(P.wc),glass=new THREE.MeshStandardMaterial({color:0xb9d6e8,roughness:.08,metalness:0,transparent:true,opacity:.55});
- const mirrorMat=new THREE.MeshStandardMaterial({color:0xe9eef2,roughness:.05,metalness:.9});
- const markMat=new THREE.MeshStandardMaterial({color:0xd8dadd,roughness:.9});
+ const fl=new THREE.Mesh(new THREE.ShapeGeometry(shp),mat(P.fl,{roughness:.9}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;root.add(fl);
  let A=0;P.poly.forEach((a,i)=>{const b=P.poly[(i+1)%P.poly.length];A+=a[0]*b[1]-b[0]*a[1]});const sg=A>0?1:-1;
- const open=P.it.filter(it=>!it[0]&&['door','win'].includes(kind(it)));
  P.poly.forEach((a,i)=>{const b=P.poly[(i+1)%P.poly.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(!len)return;
-  const ux=dx/len,uy=dy/len,nx=uy*sg,ny=-ux*sg,rot=-Math.atan2(dy,dx); // n: hacia fuera
-  // huecos de esta pared
-  const cuts=[];
-  for(const it of open){const rx=it[1]-a[0],ry=it[2]-a[1],t=rx*ux+ry*uy,dist=Math.abs(rx*nx+ry*ny);if(dist>.3||t<-.2||t>len+.2)continue;
-   const w=it[4];cuts.push({s0:Math.max(0,t-w/2),s1:Math.min(len,t+w/2),k:kind(it),w})}
-  cuts.sort((p,q)=>p.s0-q.s0);
-  const seg=(s0,s1,m,h=WH,th=WT)=>{const L=s1-s0+(s0<=0?WT/2:0)+(s1>=len?WT/2:0);if(L<=.01)return;const c=(s0+s1)/2+((s1>=len?WT/2:0)-(s0<=0?WT/2:0))/2;
-   const g=new THREE.Mesh(new THREE.BoxGeometry(L,h,th),m);g.position.set(a[0]+ux*c+nx*WT/2,h/2,a[1]+uy*c+ny*WT/2);g.rotation.y=rot;root.add(g)};
-  let s=0;
-  for(const c of cuts){if(c.s0>s)seg(s,c.s0,wallMat);
-   if(c.k==='win')seg(c.s0,c.s1,glass);
-   else{// puerta: umbral y arco de apertura en el suelo, hacia dentro
-    const th=new THREE.Mesh(new THREE.BoxGeometry(c.s1-c.s0,.012,WT),markMat);th.position.set(a[0]+ux*(c.s0+c.s1)/2+nx*WT/2,.006,a[1]+uy*(c.s0+c.s1)/2+ny*WT/2);th.rotation.y=rot;root.add(th);
-    const leaves=c.w>1.2?[[c.s0,1],[c.s1,-1]]:[[c.s0,1]],r=c.w>1.2?(c.s1-c.s0)/2:(c.s1-c.s0);
-    for(const[h0,dir]of leaves){const hx=a[0]+ux*h0,hy=a[1]+uy*h0,ex=ux*dir,ey=uy*dir,ix=-nx,iy=-ny;
-     const pts=[];for(let k=0;k<=24;k++){const q=k/24*Math.PI/2;pts.push(new THREE.Vector3(hx+(ex*Math.cos(q)+ix*Math.sin(q))*r,.008,hy+(ey*Math.cos(q)+iy*Math.sin(q))*r))}
-     const arc=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.012,4,false),markMat);root.add(arc);
-     const lf=new THREE.Mesh(new THREE.BoxGeometry(.04,WH,r),wallMat);lf.position.set(hx+ix*r/2,WH/2,hy+iy*r/2);lf.rotation.y=Math.atan2(ix,iy);root.add(lf)}}
-   s=Math.max(s,c.s1)}
-  if(s<len)seg(s,len,wallMat)});
+  const nx=dy/len*sg,ny=-dx/len*sg,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,rot=-Math.atan2(dy,dx); // n: hacia fuera
+  const wh=ar==='real'?.05:H;
+  const wm=mat(P.wc,{roughness:.9,transparent:ar!=='real',opacity:ar==='mini'?.3:1,depthWrite:ar!=='mini'});
+  const m=new THREE.Mesh(new THREE.BoxGeometry(len+t,wh,t),wm);m.position.set(mx+nx*t/2,wh/2,my+ny*t/2);m.rotation.y=rot;m.receiveShadow=true;root.add(m);
+  const sk=new THREE.Mesh(new THREE.BoxGeometry(len,.08,.02),mat('#2a2c30'));sk.position.set(mx-nx*.01,.04,my-ny*.01);sk.rotation.y=rot;root.add(sk);
+  walls.push({m,sk,ox:nx,oz:ny,cx:mx,cz:my})});
  const keys=[...new Set(P.it.filter(i=>i[0]).map(i=>i[0]))];let done=0;
- await Promise.all(keys.map(k=>model(k).then(()=>{done++;stb.style.width=(15+80*done/keys.length)+'%'})));
- for(const it of P.it){let o;const k=it[0]?null:kind(it);
-  if(k==='door'||k==='win')continue;
-  if(it[0]){o=(await model(it[0])).clone(true);std(o)}
-  else{const [,, , ,w,d,h,c,y0]=it;o=new THREE.Group();let b;
-   if(k==='col'){b=new THREE.Mesh(new THREE.BoxGeometry(w,WH,d),wallMat);b.position.y=WH/2}
-   else if(k==='mirror'){b=new THREE.Mesh(new THREE.BoxGeometry(w,WH-.04,.02),mirrorMat);b.position.y=(WH-.04)/2+.02}
-   else{b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));b.position.y=h/2+(y0||0)}
-   o.add(b)}
-  o.position.set(it[1],0,it[2]);o.rotation.y=-it[3]*Math.PI/180;root.add(o)}
- return root}
+ await Promise.all(keys.map(k=>model(k).then(()=>{done++;stb.style.width=(15+75*done/keys.length)+'%'})));
+ for(const it of P.it){const g=new THREE.Group();
+  const bx=(w,h,d,col,y=0,o)=>{const m=shadow(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(col,o)));m.position.y=y+h/2;g.add(m);return m};
+  if(it[0]){const o=(await model(it[0])).clone(true);if(ar)std(o);o.traverse(n=>{if(n.isMesh)shadow(n)});g.add(o)}
+  else{const [,, , ,w,d,h,c]=it;
+   switch(kind(it)){
+    case'door':bx(w,h,.05,'#b39470');break;
+    case'win':{const m=bx(w,h,.05,'#9fc6e0',.9,{transparent:true,opacity:.6,metalness:.4,roughness:.15});m.castShadow=false;break}
+    case'mirror':{bx(w+.04,h+.04,.02,'#b9bcc0',.28,{metalness:.6,roughness:.3});const f=bx(w,h,.005,'#dfe9ef',.3,{metalness:1,roughness:.05});f.position.z=-.012;
+     for(let k=1;k<w;k++){const l=bx(.012,h,.01,'#8f9499',.3);l.position.set(-w/2+k,l.position.y,-.016)}break}
+    case'col':bx(w,H,d,'#8d9096');break;
+    default:bx(w,h,d,c,it[8]||0)}}
+  g.position.set(it[1],0,it[2]);g.rotation.y=-it[3]*Math.PI/180;root.add(g)}
+ return{root,walls}}
 
-const CAT=[["BA01", "Advanced Maquina Dual Curl de Piernas y Extensión Femoral Selectorizada BA01"], ["BA70", "Advanced Cinta de Correr Profesional BA70"], ["BA02", "Advanced Selectorizada Dual Abductor / Adductor BA02"], ["BA03", "Advanced Máquina de Doble Polea Alta y Remo Selectorizada BA03"], ["BA04", "Advanced Dual Pec Fly y Deltoides Selectorizada BA04"], ["BA05", "Advanced Multiprensa Dual Pecho y Hombro Selectorizada BA05"], ["BA06", "Advanced BA06-V2 Selectorizada de Fondos y Dominadas Asistidas con 122.5KG"], ["BA07", "Advanced Press de Pecho Selectorizada BA07"], ["BA08", "Advanced Prensa Selectorizada de Hombros BA08"], ["BA09", "Advanced BA09 Selectorizada Curl de Bíceps"], ["BA12", "Advanced Maquina Doble Prensa de Piernas / Sentadilla Selectorizada BA12"], ["BA44", "Advanced Functional Trainer con Jalón dorsal y Remo sentado BA44"], ["BS92", "Strength Multiestación 4 Estaciones 1 Torre BS92"], ["BS94", "Strength Multiestación 10 Estaciones 2 Torres BS94 V2"], ["D2210", "Set de Mancuernas Hexagonales + Rack (2kg - 20kg)"], ["SOP036", "Set de Mancuernas Hexagonales + Rack (2kg - 30kg)"], ["BS101", "Strength Banco Ajustable Multifunción BS101"], ["BA41", "Advanced Doble Polea + Accesorios BA41"], ["BA73", "Advanced Bicicleta Vertical Profesional BA73"], ["BA30", "Advanced Carga de Disco Prensa de Piernas BA30"], ["BS100", "Strength Banco Ajustable FID con Accesorios para Bíceps y Piernas BS100"], ["AR2", "Air Remo de Aire AR2"], ["BA80", "Advanced BA80 Cinta de Correr profesional con Pantalla Táctil"], ["SOP013", "Pack Rack Vertical + Mancuernas Hexagonales de 1 a 10 kg"], ["B22", "Steel Force Multigimnasio B22 con Multipower, poleas, prensa de piernas y power rack"], ["BA77", "Advanced Bicicleta de Spinning con Consola LCD 5\" BA77"]];
+// ---------- visor web ----------
+let R,scene,cam,ctl,walls=[];
+async function viewer(P){const stage=$('#stage');
+ R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+ R.outputColorSpace=THREE.SRGBColorSpace;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1;R.useLegacyLights=true;
+ R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.domElement.className='gl';stage.prepend(R.domElement);
+ scene=new THREE.Scene();const pm=new THREE.PMREMGenerator(R);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;
+ scene.add(new THREE.HemisphereLight(0xffffff,0x8a8478,.8));
+ const built=await build(P);walls=built.walls;scene.add(built.root);
+ const box=new THREE.Box3().setFromObject(built.root),sz=box.getSize(new THREE.Vector3()),ct=box.getCenter(new THREE.Vector3()),M=Math.max(sz.x,sz.z);
+ const E=Math.max(15,M/2+1),dl=new THREE.DirectionalLight(0xffffff,1.8);dl.position.set(ct.x-4,8,ct.z-5);dl.target.position.copy(ct);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);
+ Object.assign(dl.shadow.camera,{left:-E,right:E,top:E,bottom:-E,near:.5,far:60});dl.shadow.bias=-.0005;scene.add(dl,dl.target);
+ const fill=new THREE.DirectionalLight(0xffffff,.6);fill.position.set(5,4,6);scene.add(fill);
+ cam=new THREE.PerspectiveCamera(40,1,.05,200);ctl=new OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI/2-.05;
+ ctl.target.set(ct.x,P.m?sz.y*.45:0,ct.z);const asp=stage.clientWidth/Math.max(1,stage.clientHeight),r=(P.m?Math.max(sz.x,sz.y,sz.z)*2.1:M*1.25+3)*Math.max(1,1.15/asp);
+ const az=P.m?-.6:.55,el=P.m?.35:.9;cam.position.set(ct.x+Math.sin(az)*Math.cos(el)*r,Math.sin(el)*r,ct.z-Math.cos(az)*Math.cos(el)*r);
+ ctl.minDistance=P.m?.8:2;ctl.maxDistance=r*2.5;
+ const fit=()=>{const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};fit();addEventListener('resize',fit);
+ R.setAnimationLoop(()=>{ctl.update();const c=cam.position;
+  for(const w of walls){const out=(c.x-w.cx)*w.ox+(c.z-w.cz)*w.oz>0;w.m.material.opacity=out?.12:1;w.m.material.transparent=true;w.m.material.depthWrite=!out;w.sk.visible=!out}
+  R.render(scene,cam)})}
 
-addEventListener('hashchange',()=>location.reload());
-const esc=t=>String(t).replace(/[<&"]/g,c=>({'<':'&lt;','&':'&amp;','"':'&quot;'})[c]);
-function showCatalog(){document.title='Máquinas Binom en 3D · Binom Fitness';
- $('#main').innerHTML=`<section class="page"><h1>Máquinas Binom en 3D</h1><p class="meta">Elige una máquina para verla en 3D y colocarla en tu espacio a tamaño real. Para ver tu sala completa, escanea el QR del planificador.</p><ul>${CAT.map(([k,n])=>`<li><a href="#m=${encodeURIComponent(k)}&n=${encodeURIComponent(n)}">${esc(n)}</a><b>Ver en 3D</b></li>`).join('')}</ul><div class="cta"><a class="p" href="tel:+34930186466">Llamar</a><a href="https://www.binomfitness.es/">binomfitness.es</a></div></section>`}
-
-const V={};let root,mv,mode='mini',P;
+// ---------- realidad aumentada (model-viewer solo para abrir la cámara) ----------
+const V={};let mv,mode='mini',P;
 const MINI=1.2; // la maqueta mide 1,2 m por el lado largo
 async function variant(k){if(V[k])return V[k];
- const box=new THREE.Box3().setFromObject((root.scale.setScalar(1),root.updateMatrixWorld(true),root)),sz=box.getSize(new THREE.Vector3());
- const s=k==='mini'?MINI/Math.max(sz.x,sz.z,.01):1;root.scale.setScalar(s);root.updateMatrixWorld(true);
+ const {root}=await build(P,k),box=new THREE.Box3().setFromObject(root),sz=box.getSize(new THREE.Vector3());
+ root.scale.setScalar(k==='mini'?MINI/Math.max(sz.x,sz.z,.01):1);root.updateMatrixWorld(true);
  const glb=await new GLTFExporter().parseAsync(root,{binary:true});
- let usdz=null;if(isIOS){try{root.updateMatrixWorld(true);usdz=await new USDZExporter().parse(root)}catch(e){console.warn(e)}}
+ let usdz=null;if(isIOS){try{usdz=await new USDZExporter().parse(root)}catch(e){console.warn(e)}}
  return V[k]={src:URL.createObjectURL(new Blob([glb],{type:'model/gltf-binary'})),ios:usdz&&URL.createObjectURL(new Blob([usdz],{type:'model/vnd.usdz+zip'}))}}
 async function setMode(k){mode=k;document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
  const arb=$('#arb');arb.disabled=true;const v=await variant(k);if(mode!==k)return;
  mv.setAttribute('ar-scale',k==='mini'?'auto':'fixed');
  if(v.ios)mv.setAttribute('ios-src',v.ios);else mv.removeAttribute('ios-src');
- if(mv.getAttribute('src')!==v.src)mv.setAttribute('src',v.src);else arb.disabled=false;
- hintAR()}
+ if(mv.getAttribute('src')!==v.src)mv.setAttribute('src',v.src);else{arb.disabled=false;hintAR()}}
 function hintAR(){const h=$('#hint');
  if(!mv.canActivateAR){h.textContent=isMob?'Este móvil no admite realidad aumentada en el navegador. Prueba con Chrome (Android) o Safari (iPhone).':'Abre este enlace en el móvil para verlo en realidad aumentada.';return}
- h.textContent=mode==='mini'?'Apunta a una mesa o al suelo y mueve el móvil despacio hasta que aparezca la maqueta.':'Ponte en el centro de la sala, apunta al suelo y mueve el móvil despacio. Aparecerá a tamaño real.'}
+ h.textContent=P.m?'Apunta al suelo y mueve el móvil despacio hasta que aparezca la máquina.':mode==='mini'?'Apunta a una mesa o al suelo y mueve el móvil despacio hasta que aparezca la maqueta.':'Ponte en el centro de la sala, apunta al suelo y mueve el móvil despacio. Aparecerá a tamaño real.'}
+
+const CAT=[["BA01", "Advanced Maquina Dual Curl de Piernas y Extensión Femoral Selectorizada BA01"], ["BA70", "Advanced Cinta de Correr Profesional BA70"], ["BA02", "Advanced Selectorizada Dual Abductor / Adductor BA02"], ["BA03", "Advanced Máquina de Doble Polea Alta y Remo Selectorizada BA03"], ["BA04", "Advanced Dual Pec Fly y Deltoides Selectorizada BA04"], ["BA05", "Advanced Multiprensa Dual Pecho y Hombro Selectorizada BA05"], ["BA06", "Advanced BA06-V2 Selectorizada de Fondos y Dominadas Asistidas con 122.5KG"], ["BA07", "Advanced Press de Pecho Selectorizada BA07"], ["BA08", "Advanced Prensa Selectorizada de Hombros BA08"], ["BA09", "Advanced BA09 Selectorizada Curl de Bíceps"], ["BA12", "Advanced Maquina Doble Prensa de Piernas / Sentadilla Selectorizada BA12"], ["BA44", "Advanced Functional Trainer con Jalón dorsal y Remo sentado BA44"], ["BS92", "Strength Multiestación 4 Estaciones 1 Torre BS92"], ["BS94", "Strength Multiestación 10 Estaciones 2 Torres BS94 V2"], ["D2210", "Set de Mancuernas Hexagonales + Rack (2kg - 20kg)"], ["SOP036", "Set de Mancuernas Hexagonales + Rack (2kg - 30kg)"], ["BS101", "Strength Banco Ajustable Multifunción BS101"], ["BA41", "Advanced Doble Polea + Accesorios BA41"], ["BA73", "Advanced Bicicleta Vertical Profesional BA73"], ["BA30", "Advanced Carga de Disco Prensa de Piernas BA30"], ["BS100", "Strength Banco Ajustable FID con Accesorios para Bíceps y Piernas BS100"], ["AR2", "Air Remo de Aire AR2"], ["BA80", "Advanced BA80 Cinta de Correr profesional con Pantalla Táctil"], ["SOP013", "Pack Rack Vertical + Mancuernas Hexagonales de 1 a 10 kg"], ["B22", "Steel Force Multigimnasio B22 con Multipower, poleas, prensa de piernas y power rack"], ["BA77", "Advanced Bicicleta de Spinning con Consola LCD 5\" BA77"]];
+
+addEventListener('hashchange',()=>location.reload());
+function showCatalog(){document.title='Máquinas Binom en 3D · Binom Fitness';
+ $('#main').innerHTML=`<section class="page"><h1>Máquinas Binom en 3D</h1><p class="meta">Elige una máquina para verla en 3D y colocarla en tu espacio a tamaño real. Para ver tu sala completa, escanea el QR del planificador.</p><ul>${CAT.map(([k,n])=>`<li><a href="#m=${encodeURIComponent(k)}&n=${encodeURIComponent(n)}">${esc(n)}</a><b>Ver en 3D</b></li>`).join('')}</ul><div class="cta"><a class="p" href="tel:+34930186466">Llamar</a><a href="https://www.binomfitness.es/">binomfitness.es</a></div></section>`}
 
 async function main(){try{P=readPlan()}catch(e){console.error(e)}
  if(!P){showCatalog();return}
  stb.style.width='10%';
- root=await build(P);stt.textContent='Preparando la realidad aumentada…';stb.style.width='96%';
- mv=document.createElement('model-viewer');mv.alt=P.m?'Máquina en 3D':'Sala de fitness en 3D';
- ['ar','camera-controls'].forEach(a=>mv.setAttribute(a,''));
- mv.setAttribute('ar-modes',P.m?'webxr scene-viewer quick-look':'webxr quick-look');mv.setAttribute('ar-placement','floor');
- mv.setAttribute('shadow-intensity','1');mv.setAttribute('environment-image','neutral');mv.setAttribute('touch-action','none');
- mv.setAttribute('camera-orbit',P.m?'35deg 72deg 110%':'30deg 50deg 100%');mv.setAttribute('interaction-prompt','none');
- $('#stage').prepend(mv);
- mv.addEventListener('load',()=>{$('#st')?.remove();$('#dock').hidden=false;$('#arb').disabled=false;hintAR()});
- mv.addEventListener('ar-status',e=>{if(e.detail.status==='failed')$('#hint').textContent='No se pudo abrir la realidad aumentada. Comprueba que Chrome tiene permiso de cámara y que el móvil es compatible con ARCore.'});
- $('#arb').onclick=()=>mv.activateAR();
+ await viewer(P);$('#st').remove();$('#dock').hidden=false;$('#hint').textContent='Preparando la realidad aumentada…';
  // ficha desplegable
  const chip=$('#chip'),sh=$('#sheet');
  const tog=o=>{sh.hidden=!o;chip.setAttribute('aria-expanded',o)};
  chip.onclick=()=>tog(sh.hidden);$('#sx').onclick=()=>tog(false);sh.onclick=e=>{if(e.target===sh)tog(false)};
  addEventListener('keydown',e=>{if(e.key==='Escape')tog(false)});
- if(P.m){$('#seg').hidden=true;mv.setAttribute('ar-scale','fixed');mv.src='models/'+P.m+'.glb';
-  if(isIOS){root.updateMatrixWorld(true);try{const u=await new USDZExporter().parse(root);mv.setAttribute('ios-src',URL.createObjectURL(new Blob([u],{type:'model/vnd.usdz+zip'})))}catch(e){}}
-  mode='real';chip.hidden=false;$('#chipt').textContent=P.n||P.m;$('#ttl').textContent=P.n||P.m;
+ // AR
+ mv=document.createElement('model-viewer');mv.className='arhost';mv.setAttribute('aria-hidden','true');
+ mv.setAttribute('ar','');mv.setAttribute('ar-modes',P.m?'webxr scene-viewer quick-look':'webxr quick-look');mv.setAttribute('ar-placement','floor');
+ mv.setAttribute('shadow-intensity','1');mv.setAttribute('environment-image','neutral');
+ $('#stage').appendChild(mv);
+ mv.addEventListener('load',()=>{$('#arb').disabled=false;hintAR()});
+ mv.addEventListener('ar-status',e=>{if(e.detail.status==='failed')$('#hint').textContent='No se pudo abrir la realidad aumentada. Comprueba que el navegador tiene permiso de cámara y que el móvil es compatible.'});
+ $('#arb').onclick=()=>mv.activateAR();
+ if(P.m){$('#seg').hidden=true;mode='real';mv.setAttribute('ar-scale','fixed');mv.src='models/'+P.m+'.glb';
+  if(isIOS){const {root}=await build(P,'real');root.updateMatrixWorld(true);try{const u=await new USDZExporter().parse(root);mv.setAttribute('ios-src',URL.createObjectURL(new Blob([u],{type:'model/vnd.usdz+zip'})))}catch(e){}}
+  chip.hidden=false;$('#chipt').textContent=P.n||P.m;$('#ttl').textContent=P.n||P.m;
   $('#meta').innerHTML='Modelo 3D a tamaño real. <a href="#" style="color:var(--blue)">Ver todas las máquinas</a>';$('#list').remove();return}
  const cnt=(P.n||[]).reduce((a,[,c])=>a+c,0);
  chip.hidden=false;$('#chipt').textContent=`Tu sala · ${cnt} ${cnt===1?'máquina':'máquinas'}`;
  if(P.t)$('#ttl').textContent=P.t;
- $('#meta').textContent=`${nf(P.a||0,1)} m² · ${cnt} ${cnt===1?'máquina':'máquinas'}. Las paredes salen bajas para que se vea la distribución.`;
+ $('#meta').textContent=`${nf(P.a||0,1)} m² · ${cnt} ${cnt===1?'máquina':'máquinas'}.`;
  $('#list').innerHTML=(P.n||[]).map(([n,c])=>`<li><span>${esc(n)}</span><b>× ${c}</b></li>`).join('');
  $('#seg').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==mode)setMode(b.dataset.k)};
  await setMode('mini');
