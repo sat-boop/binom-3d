@@ -126,6 +126,11 @@ async function build(P,ar=null){const root=new THREE.Group(),walls=[],wallItems=
      const pn=bx(r-.01,h,.045,'#b39470',0,{roughness:.6});pn.position.x=hx-k*r/2;
      [-.04,.04].forEach(z=>{const hd=bx(.12,.025,.025,'#c9ccd0',1.02,{metalness:.9,roughness:.25});hd.position.x=hx-k*(r-.1);hd.position.z=z});
      if((it[10]||0)&bit){const pv=new THREE.Group();pv.position.x=hx;g.children.slice(n0).forEach(m=>{g.remove(m);m.position.x-=hx;pv.add(m)});pv.rotation.y=k<0?Math.PI/2:-Math.PI/2;g.add(pv)}});break;
+    case'lift':{const st={metalness:.85,roughness:.35},br={metalness:.95,roughness:.22},at=(m,x,z)=>{m.position.x=x;m.position.z=z;return m};
+     bx(w,h+.3,.06,'#a7adb3',0,st);at(bx(.06,h+.05,.05,'#c3c8cd',0,st),-.48,-.05);at(bx(.06,h+.05,.05,'#c3c8cd',0,st),.48,-.05);at(bx(1.02,.06,.05,'#c3c8cd',h,st),0,-.05);
+     at(bx(.448,h,.03,'#d6dade',0,br),-.226,-.045);at(bx(.448,h,.03,'#d6dade',0,br),.226,-.045);at(bx(.006,h,.034,'#2f3236',0),0,-.047);
+     at(bx(.26,.07,.015,'#15171a',h+.12),0,-.04);at(bx(.04,.03,.016,'#ff5a3c',h+.14,{emissive:new THREE.Color('#ff5a3c'),emissiveIntensity:.6}),0,-.045);
+     at(bx(.09,.2,.02,'#c3c8cd',.95,st),.68,-.04);[1.06,.98].forEach(y=>at(bx(.035,.035,.012,'#f2c14e',y,{emissive:new THREE.Color('#f2c14e'),emissiveIntensity:.4}),.68,-.052));break}
     case'doorg':{const al='#8a8f95',am={metalness:.6,roughness:.35},gl={transparent:true,opacity:.35,metalness:.2,roughness:.05};
      const at=(m,x,z=0)=>{m.position.x=x;m.position.z=z;return m};
      bx(w,.05,.06,al,h-.05,am);bx(w,.04,.06,al,0,am);at(bx(.05,h,.06,al,0,am),-w/2+.025);at(bx(.05,h,.06,al,0,am),w/2-.025);bx(.03,h-.09,.05,al,.04,am);
@@ -139,10 +144,10 @@ async function build(P,ar=null){const root=new THREE.Group(),walls=[],wallItems=
   g.position.set(it[1],0,it[2]);g.rotation.y=-it[3]*Math.PI/180;root.add(g);
   // puertas, ventanas y espejos: siempre pegados y alineados a la pared más cercana
   const k=!it[0]&&kind(it);
-  if(k==='door'||k==='doorg'||k==='win'||k==='mirror'){let best=null;
+  if(k==='door'||k==='doorg'||k==='win'||k==='mirror'||k==='lift'){const dd0=k==='lift'?.2:null;let best=null;
    for(const e of E){const rx=it[1]-e.a[0],ry=it[2]-e.a[1],m=Math.min(.5,it[4]/2/e.len),t=Math.max(m*e.len,Math.min(e.len*(1-m),rx*e.ux+ry*e.uy));
     const px=e.a[0]+e.ux*t,py=e.a[1]+e.uy*t,d=Math.hypot(it[1]-px,it[2]-py);if(!best||d<best.d)best={d,px,py,e}}
-   if(best&&best.d<.6){const e=best.e,ix=-e.nx,iy=-e.ny,dd=k==='mirror'?.04:.12;
+   if(best&&best.d<.6){const e=best.e,ix=-e.nx,iy=-e.ny,dd=dd0||(k==='mirror'?.04:.12);
     g.position.set(best.px+ix*dd/2,0,best.py+iy*dd/2);g.rotation.y=Math.atan2(-ix,-iy);
     wallItems.push({g,ox:e.nx,oz:e.ny,cx:g.position.x,cz:g.position.z})}}}
  return{root,walls,wallItems}}
