@@ -122,7 +122,10 @@ async function build(P,ar=null){const root=new THREE.Group(),walls=[],wallItems=
   if(it[0]){const o=(await model(it[0])).clone(true);if(ar)std(o);o.traverse(n=>{if(n.isMesh)shadow(n)});g.add(o)}
   else{const [,, , ,w,d,h,c]=it;
    switch(kind(it)){
-    case'door':bx(w,h,.05,'#b39470');break;
+    case'door':(w>1.2?[[-1,2,w/2],[1,1,w/2]]:[[-1,1,w]]).forEach(([k,bit,r])=>{const n0=g.children.length,hx=k*w/2;
+     const pn=bx(r-.01,h,.045,'#b39470',0,{roughness:.6});pn.position.x=hx-k*r/2;
+     [-.04,.04].forEach(z=>{const hd=bx(.12,.025,.025,'#c9ccd0',1.02,{metalness:.9,roughness:.25});hd.position.x=hx-k*(r-.1);hd.position.z=z});
+     if((it[10]||0)&bit){const pv=new THREE.Group();pv.position.x=hx;g.children.slice(n0).forEach(m=>{g.remove(m);m.position.x-=hx;pv.add(m)});pv.rotation.y=k<0?Math.PI/2:-Math.PI/2;g.add(pv)}});break;
     case'doorg':{const al='#8a8f95',am={metalness:.6,roughness:.35},gl={transparent:true,opacity:.35,metalness:.2,roughness:.05};
      const at=(m,x,z=0)=>{m.position.x=x;m.position.z=z;return m};
      bx(w,.05,.06,al,h-.05,am);bx(w,.04,.06,al,0,am);at(bx(.05,h,.06,al,0,am),-w/2+.025);at(bx(.05,h,.06,al,0,am),w/2-.025);bx(.03,h-.09,.05,al,.04,am);
