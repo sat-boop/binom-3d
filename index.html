@@ -12,6 +12,7 @@
 <style>
 :root{--blue:#1027d1;--ink:#000;--paper:#fff;--mute:#5d6066;--hd:52px}
 *{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{font-family:Poppins,system-ui,sans-serif;color:var(--ink);background:var(--paper)}
 header{position:relative;z-index:3;height:var(--hd);background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
@@ -103,7 +104,7 @@ const kind=it=>it[9]||(it[7]==='#cfe2ee'?'mirror':it[8]===.9?'win':it[6]>=2.9?'c
 // ar: 'mini' (maqueta, paredes translúcidas) | 'real' (sin paredes, solo zócalo) | null (visor web, con paredes recortables)
 async function build(P,ar=null){const root=new THREE.Group(),walls=[],wallItems=[],E=[];
  const shadow=m=>{m.castShadow=m.receiveShadow=true;return m};
- if(P.m){const o=(await model(P.m)).clone(true);if(ar)std(o);o.traverse(n=>{if(n.isMesh)shadow(n)});root.add(o);return{root,walls}}
+ if(P.m){const o=(await model(P.m)).clone(true);if(ar)std(o);o.traverse(n=>{if(n.isMesh)shadow(n)});root.add(o);return{root,walls,wallItems}}
  const H=P.h||3,t=.15;
  const shp=new THREE.Shape(P.poly.map(([x,y])=>new THREE.Vector2(x,-y)));
  const fl=new THREE.Mesh(new THREE.ShapeGeometry(shp),mat(P.fl,{roughness:.9}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;root.add(fl);
